@@ -76,10 +76,11 @@ clean:
 # LaTeX files support (local and core)
 coretex := $(wildcard mdsa-omg-core/*.sty) $(wildcard mdsa-omg-core/*.bib) $(wildcard mdsa-omg-core/*.yaml) $(wildcard mdsa-omg-core/*.latex) $(wildcard mdsa-omg-core/*.lua)
 localtex := $(wildcard ${source}/*.tex) $(wildcard ${source}/*.bib)
-# Markdown clause files: names starting with a clause number or an annex letter
-# (01_Scope.md, A_Annexes.md); other Markdown files such as README.md or
-# AGENTS.md are not part of the specification
-markdowns := $(sort $(wildcard ${source}/[0-9]*.md) $(wildcard ${source}/[A-Z]_*.md))
+# Markdown files of the specification: all, except the usual files of a
+# repository (a specification may include Markdown files with other names
+# from its LaTeX files)
+repository_markdowns ?= README AGENTS CLAUDE GEMINI CONTRIBUTING CHANGELOG CODE_OF_CONDUCT SECURITY LICENSE
+markdowns := $(filter-out $(patsubst %,${source}/%.md,${repository_markdowns}), $(wildcard ${source}/*.md))
 core: $(subst mdsa-omg-core,${build},${coretex} $(wildcard mdsa-omg-core/*.tex) )
 rfp_core: $(subst mdsa-omg-core,${build},$(wildcard mdsa-omg-core/RFP*) ${coretex})
 spec_core: $(subst mdsa-omg-core,${build},$(wildcard mdsa-omg-core/*pecification*) ${coretex})
