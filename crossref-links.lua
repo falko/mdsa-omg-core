@@ -19,12 +19,7 @@
 --   ...
 --   see [Markdown files](07_Pipeline.md#table-markdown-files)  PDF: "see Table 7.1"
 --
--- Grammar rules (e.g. FEEL): a numbered list whose referenced items start with
--- an HTML anchor "rule-...". GitHub and LaTeX number the list; alternatives
--- (nested numbered lists) are numbered i, ii, iii, as GitHub shows them.
---   1. <a id="rule-textual-expression"></a>textual expression =
---      1. <a id="rule-textual-expression-i"></a>for expression | ... |
---      1. disjunction ;
+-- Grammar rules (numbered by grammar.lua): links to their anchors "rule-..."
 --   see [textual expression](10_FEEL.md#rule-textual-expression)  PDF: "see rule 2"
 --   see [for expressions](10_FEEL.md#rule-textual-expression-i)   PDF: "see rule 2.i"
 --   | [2.i](10_FEEL.md#rule-textual-expression-i) |                 PDF: "2.i" (a link
@@ -39,18 +34,17 @@
 -- number instead, so the text around a link must read well with either.
 --
 -- How: headings get GitHub's identifiers (gfm_auto_identifiers). This filter
--- runs before pandoc-crossref and
 -- - labels each heading sec:<file>--<identifier>, so that headings with the
 --   same title in different files (e.g. "Overview") do not collide; within a
 --   file, GitHub and pandoc number repeated titles (overview, overview-1)
 -- - labels each figure fig:<image file name>
 -- - turns each table caption heading into the caption of its table, labelled
 --   tbl:<file>--<heading identifier>
--- - turns each link into the matching reference (@fig:..., @tbl:...,
---   [-@sec:...]), which pandoc-crossref numbers.
+-- - turns each link into a LaTeX reference (\ref to that label), which LaTeX
+--   numbers, with "Figure" or "Table" before figure and table numbers.
 -- References written directly as @sec:<identifier>, @fig:..., @tbl:... and
--- {#sec:...}/{#fig:...}/{#tbl:...} labels keep working; section references are
--- shown without "Section" as above.
+-- {#sec:...}/{#fig:...}/{#tbl:...} labels (pandoc-crossref's syntax) keep
+-- working; section references are shown without "Section" as above.
 --
 -- Warnings (the link is still converted, or left as it is):
 -- - the link text is not the title or caption of its target
@@ -58,9 +52,9 @@
 -- - a relative link to another kind of file, which the PDF cannot follow
 -- - a "Table:" heading that is not directly followed by a table
 
--- Must match the 'from' setting in omgLaTeX.yaml, for reading linked files
-local READER = 'markdown+gfm_auto_identifiers+lists_without_preceding_blankline-shortcut_reference_links'
-  .. '-blank_before_header-blank_before_blockquote'
+-- Other files are read with the extensions of the reader of this file
+-- (omgLaTeX.yaml), so that they are read the same way
+local READER = { format = 'markdown', extensions = PANDOC_READER_OPTIONS.extensions }
 
 local IMAGE = { svg = true, png = true, jpg = true, jpeg = true, gif = true, pdf = true }
 
@@ -219,8 +213,18 @@ local function check_text(el, title, what)
   end
 end
 
+-- A numbered reference, written as LaTeX: the number is LaTeX's (\ref, a link
+-- with hyperref), with "Figure" or "Table" before figure and table numbers;
+-- sections show their number only
+local PREFIX = { fig = 'Figure', tbl = 'Table' }
+
 local function cite(id, mode)
-  return pandoc.Cite({}, { pandoc.Citation(id, mode or 'NormalCitation') })
+  local ref = pandoc.RawInline('latex', '\\ref{' .. id .. '}')
+  local prefix = PREFIX[id:match('^(%a+):')]
+  if prefix and mode ~= 'SuppressAuthor' then
+    return { pandoc.Str(prefix), pandoc.Str('\u{a0}'), ref }
+  end
+  return ref
 end
 
 -- Reference to a section: number only, "Clause"/"Annex" for a whole clause
@@ -359,25 +363,32 @@ local function header(el)
   if changed then return el end
 end
 
--- @sec:types written directly: the label of that heading in this or another
--- file, shown as its number only, as for links
+-- @sec:types, @fig:..., @tbl:... written directly (the syntax of pandoc-crossref,
+-- which the pipeline used before): a section reference is resolved like a link
+-- (the heading in this or another file) and shown as its number only
 local function section_cite(el)
-  for _, c in ipairs(el.citations) do
-    local anchor = c.id:match('^sec:(.+)$')
-    if anchor and not anchor:find('--', 1, true) then
+  local out = pandoc.Inlines({})
+  for i, c in ipairs(el.citations) do
+    local kind, anchor = c.id:match('^(%a+):(.+)$')
+    if not (kind == 'sec' or kind == 'fig' or kind == 'tbl') then return nil end
+    local id = c.id
+    if kind == 'sec' and not anchor:find('--', 1, true) then
       for _, name in ipairs(all_files()) do
         local idx = name == this_name and own or file_index(name)
         if idx and idx.headings[anchor] and not idx.headings[anchor].table then
-          c.id = section_label(name, anchor)
+          id = section_label(name, anchor)
           break
         end
       end
     end
-    if anchor and c.mode ~= 'SuppressAuthor' then c.mode = 'SuppressAuthor' end
+    if i > 1 then out:insert(pandoc.Str(',')); out:insert(pandoc.Space()) end
+    local ref = cite(id, kind == 'sec' and 'SuppressAuthor' or c.mode)
+    if type(ref) == 'table' and ref.t == nil then out:extend(ref) else out:insert(ref) end
   end
-  return el
+  return out
 end
 
+-- An HTML anchor <a id="..."></a> becomes a label in the PDF
 local function anchor_target(el)
   if el.format ~= 'html' then return nil end
   local id = el.text:match('^%s*<a%s+id="([^"]+)"%s*>%s*</a>%s*$')
@@ -386,33 +397,6 @@ local function anchor_target(el)
     local raw = '\\phantomsection\\label{' .. id .. '}'
     return el.t == 'RawBlock' and pandoc.RawBlock('latex', raw) or pandoc.RawInline('latex', raw)
   end
-end
-
-local function is_grammar(list)
-  local found = false
-  list:walk({ RawInline = function(r)
-    if r.format == 'html' and r.text:match('^<a%s+id="rule%-') then found = true end
-  end })
-  return found
-end
-
-local function grammar_list(el)
-  if not is_grammar(el) then return nil end
-  -- grammar text is not prose: keep straight quotes ("," and not “,”)
-  el = el:walk({ Quoted = function(q)
-    local mark = q.quotetype == 'DoubleQuote' and '"' or "'"
-    local out = pandoc.Inlines({ pandoc.Str(mark) })
-    out:extend(q.content)
-    out:insert(pandoc.Str(mark))
-    return out
-  end })
-  for _, item in ipairs(el.content) do
-    for _, b in ipairs(item) do
-      if b.t == 'OrderedList' then b.listAttributes = pandoc.ListAttributes(1, 'LowerRoman', 'Period') end
-    end
-  end
-  return { pandoc.RawBlock('latex', '{\\renewcommand{\\theenumii}{\\roman{enumii}}\\makeatletter\\renewcommand{\\p@enumii}{\\theenumi.}\\makeatother'),
-           el, pandoc.RawBlock('latex', '}') }
 end
 
 function Pandoc(doc)
@@ -427,12 +411,7 @@ function Pandoc(doc)
       end
     end,
   })
-  -- top-down: only the outermost list of a grammar is a grammar list
-  return doc:walk({ traverse = 'topdown', OrderedList = function(el)
-              local r = grammar_list(el)
-              if r then return r, false end
-            end })
-            :walk({ Link = link, RawBlock = anchor_target, RawInline = anchor_target })
+  return doc:walk({ Link = link, RawBlock = anchor_target, RawInline = anchor_target })
             :walk({ Cite = section_cite })
             :walk({ Figure = figure })
             :walk({ Blocks = blocks })

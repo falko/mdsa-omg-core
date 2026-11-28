@@ -28,8 +28,8 @@ if [ -n "$problems" ]; then
   status=1
 fi
 
-# 2. Markdown references that pandoc did not process, e.g. because pandoc-crossref
-#    did not run. Code (code blocks, inline code) is ignored, since it may show
+# 2. Markdown references that pandoc did not process, e.g. @fig:... that no
+#    filter turned into a reference. Code (code blocks, inline code) is ignored, since it may show
 #    the syntax on purpose.
 for tex in "$@"; do
   [ -f "$tex" ] || continue

@@ -18,14 +18,8 @@ $-- them in the table's width, which breaks the caption of a narrow table)
 \DefTblrTemplate{firsthead,middlehead,lasthead}{default}{}
 \DefTblrTemplate{firstfoot,middlefoot}{default}{}
 \DefTblrTemplate{lastfoot}{default}{\UseTblrTemplate{note}{default}\UseTblrTemplate{remark}{default}\UseTblrTemplate{caption}{default}}
-$-- \omgtablecaptionabove in _Specification_AuthorSettings.tex puts the captions of
-$-- all tables above them instead (e.g. DMN)
-\newcommand{\omgtablecaptionabove}{%
-  \DefTblrTemplate{firsthead}{default}{\UseTblrTemplate{caption}{default}}%
-  \DefTblrTemplate{lastfoot}{default}{\UseTblrTemplate{note}{default}\UseTblrTemplate{remark}{default}}}
 \NewTblrTheme{omgplain}{\DefTblrTemplate{lastfoot}{default}{\UseTblrTemplate{note}{default}\UseTblrTemplate{remark}{default}}}
-$-- Definitions added by filters, e.g. pandoc-crossref's environment for figures
-$-- made of several images (subfigures) and its code listing float
+$-- Definitions added by filters or the header-includes of a specification
 $for(header-includes)$
 $header-includes$
 $endfor$

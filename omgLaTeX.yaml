@@ -28,13 +28,13 @@ number-sections: true
 # option; code-characters.lua reports typographic characters in code.
 listings: true
 
-# Numbered cross-references with pandoc-crossref, which is included in the
-# pandoc/latex Docker images. It must run before citations are processed.
-# crossref-links.lua, which runs before it, turns ordinary Markdown links, as on
-# GitHub, into numbered references: links to headings ("5.2.4", "Clause 5",
+# Numbered cross-references: crossref-links.lua turns ordinary Markdown links,
+# as on GitHub, into numbered references: links to headings ("5.2.4", "Clause 5",
 # "Annex A"), to images of figures ("Figure 7.1"), and to "###### Table: Caption"
 # headings, which become the captions of the tables below them ("Table 7.1").
-# ${.} is the folder of this file in the build folder, where the filter is copied.
+# LaTeX numbers them. ${.} is the folder of this file in the build folder, where
+# the filters are copied.
+# grammar.lua numbers grammar rules (numbered lists with "rule-" anchors).
 # html-tables.lua turns HTML tables (with Markdown in the cells) into pandoc
 # tables; tables.lua, last, writes all tables as tabularray tables in the OMG
 # style (full grid). specification.lua is the hook for a specification's own
@@ -42,17 +42,11 @@ listings: true
 filters:
   - ${.}/code-characters.lua
   - ${.}/html-tables.lua
+  - ${.}/grammar.lua
   - ${.}/crossref-links.lua
-  - pandoc-crossref
   - ${.}/specification.lua
   - ${.}/tables.lua
 
 # Citations ([@DMN16]) become biblatex \autocite commands, matching the biblatex
 # setup (style=alphabetic) of the MDSA templates.
 cite-method: biblatex
-
-# pandoc-crossref settings, see https://lierdakil.github.io/pandoc-crossref/
-metadata:
-  figPrefix: [Figure, Figures]
-  tblPrefix: [Table, Tables]
-  secPrefix: [Section, Sections]

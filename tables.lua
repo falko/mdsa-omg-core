@@ -18,14 +18,9 @@
 -- attributes, which this filter appends to the tabularray settings:
 --   tblr-colspec  replaces the column spec, e.g. Q[c]Q[c] for natural widths
 --   tblr-inner    more inner settings, e.g. double lines, cell colors
---   tblr-outer    more outer settings
---   tblr-before   LaTeX inserted before the table (e.g. a name box)
---   tblr-after    LaTeX inserted after the table
---   tblr-env      the environment: longtblr (default; breaks across pages,
---                 caption) or tblr (one piece, no caption)
 --   tblr-lines    replaces the full grid ("hlines, vlines"), e.g. with
 --                 single line segments; empty for no lines
--- Runs after pandoc-crossref and after specification.lua.
+-- Runs last, after crossref-links.lua and specification.lua.
 
 local ALIGN = { AlignLeft = 'l', AlignCenter = 'c', AlignRight = 'r', AlignDefault = 'l' }
 
@@ -178,10 +173,10 @@ render = function(tbl, nested)
   for _, n in ipairs(nested_rows) do table.insert(inner, n) end
 
   -- outer spec: caption, label, notes
-  local env = nested and 'tblr' or tbl.attributes['tblr-env'] or 'longtblr'
+  local env = nested and 'tblr' or 'longtblr'
   local outer = {}
   local caption = latex({ pandoc.Plain(pandoc.utils.blocks_to_inlines(tbl.caption.long)) })
-  if env ~= 'longtblr' then
+  if nested then
     -- tblr: no caption
   elseif caption ~= '' then
     table.insert(outer, 'caption={' .. caption .. '}')
@@ -190,13 +185,10 @@ render = function(tbl, nested)
     table.insert(outer, 'entry=none, label=none, theme=omgplain')
   end
   for k, text in ipairs(notes) do table.insert(outer, ('note{%d}={%s}'):format(k, text)) end
-  if tbl.attributes['tblr-outer'] then table.insert(outer, tbl.attributes['tblr-outer']) end
 
-  local tex = (tbl.attributes['tblr-before'] or '') ..
-    '\\begin{' .. env .. '}[' .. table.concat(outer, ', ') .. ']{\n  ' ..
+  local tex = '\\begin{' .. env .. '}[' .. table.concat(outer, ', ') .. ']{\n  ' ..
     table.concat(inner, ',\n  ') .. '}\n' ..
-    table.concat(body, '\n') .. '\n\\end{' .. env .. '}' ..
-    (tbl.attributes['tblr-after'] or '')
+    table.concat(body, '\n') .. '\n\\end{' .. env .. '}'
   return pandoc.RawBlock('latex', tex)
 end
 
