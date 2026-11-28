@@ -76,7 +76,10 @@ clean:
 # LaTeX files support (local and core)
 coretex := $(wildcard mdsa-omg-core/*.sty) $(wildcard mdsa-omg-core/*.bib) $(wildcard mdsa-omg-core/*.yaml) $(wildcard mdsa-omg-core/*.latex) $(wildcard mdsa-omg-core/*.lua)
 localtex := $(wildcard ${source}/*.tex) $(wildcard ${source}/*.bib)
-markdowns := $(filter-out ${source}/README.md, $(wildcard ${source}/*.md))
+# Markdown clause files: names starting with a clause number or an annex letter
+# (01_Scope.md, A_Annexes.md); other Markdown files such as README.md or
+# AGENTS.md are not part of the specification
+markdowns := $(sort $(wildcard ${source}/[0-9]*.md) $(wildcard ${source}/[A-Z]_*.md))
 core: $(subst mdsa-omg-core,${build},${coretex} $(wildcard mdsa-omg-core/*.tex) )
 rfp_core: $(subst mdsa-omg-core,${build},$(wildcard mdsa-omg-core/RFP*) ${coretex})
 spec_core: $(subst mdsa-omg-core,${build},$(wildcard mdsa-omg-core/*pecification*) ${coretex})
